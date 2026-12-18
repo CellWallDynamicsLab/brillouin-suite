@@ -2,7 +2,7 @@
 
 Brillouin Suite is a graphical Python application for region-of-interest (ROI) analysis of Brillouin microscopy maps. It reads the Brillouin frequency shift and linewidth maps exported from BMicro as CSV files, together with a matching bright-field image. For every regional value, it records which acquired pixels were selected, how they were screened, and how the map was oriented and registered. Optional spectral quality control (QC) inspects the spectrum behind each selected pixel in the matching HDF5 acquisition file.
 
-Version 1.4.3. Free software released under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Developed in the Green Cell Wall Dynamics Lab, Umeå Plant Science Centre, Umeå University, Sweden.
+Version 1.4.3. Free software released under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Developed in the Cell Wall Dynamics Lab, Umeå Plant Science Centre, Umeå University, Sweden.
 
 ## Citation
 
