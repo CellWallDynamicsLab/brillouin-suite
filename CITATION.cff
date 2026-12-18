@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use Brillouin Suite, please cite it as below."
+type: software
+title: "Brillouin Suite"
+version: "1.4.3"
+doi: 10.5281/zenodo.18461598
+license: GPL-3.0-or-later
+repository-code: "https://github.com/CellWallDynamicsLab/brillouin-suite"
+abstract: >-
+  Graphical Python application for region-of-interest analysis of Brillouin
+  microscopy maps exported from BMicro, which records the acquired pixels,
+  quality-control decisions and settings behind every regional value.
+keywords:
+  - Brillouin microscopy
+  - mechanobiology
+  - region-of-interest analysis
+  - image analysis
+  - reproducibility
+authors:
+  - family-names: Sabooni
+    given-names: Nasrin
+    affiliation: "Umeå Plant Science Centre, Umeå University"
+  - family-names: Marcianò
+    given-names: Demetrio
+    affiliation: "Umeå Plant Science Centre, Umeå University"
+  - family-names: Künnemann
+    given-names: Johanna
+    affiliation: "Faculty of Biology, Bielefeld University"
+  - family-names: Bacete
+    given-names: Laura
+    affiliation: "Umeå Plant Science Centre, Umeå University"
+    orcid: "https://orcid.org/0000-0003-3171-8181"
