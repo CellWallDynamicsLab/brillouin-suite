@@ -1,0 +1,38 @@
+BRILLOUIN IMAGING — EXPERIMENT METADATA
+========================================
+
+Date of acquisition: 
+Operator: 
+
+--- SAMPLE ---
+Species / genotype(s): 
+Tissue / organ: 
+Developmental stage (age, growth conditions): 
+Leaf side imaged (adaxial / abaxial): 
+Mounting medium: 
+Coverslip thickness (mm): 
+Edge sealing (yes / no; material): 
+
+--- ACQUISITION ---
+Objective (magnification, NA, type): 
+Focusing mode (brightfield / fluorescence / other): 
+Step size X (µm): 
+Step size Y (µm): 
+Exposure time per point (ms): 
+Optical power at sample (mW): 
+Map area / region imaged (µm × µm or description): 
+Number of maps per sample: 
+Number of biological replicates: 
+
+--- SOFTWARE ---
+Acquisition software and version: 
+Any non-default settings or notes: 
+
+--- OUTPUT FILES ---
+Raw data file name(s): 
+Co-registered brightfield image (yes / no): 
+ROI definition method: 
+
+--- NOTES ---
+(Anomalies, sample quality, drift, anything worth flagging)
+
