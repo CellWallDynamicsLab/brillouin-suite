@@ -2,9 +2,10 @@ cff-version: 1.2.0
 message: "If you use Brillouin Suite, please cite it as below."
 type: software
 title: "Brillouin Suite"
-version: "1.4.3"
+version: "1.4.4"
 doi: 10.5281/zenodo.18461598
 license: GPL-3.0-or-later
+date-released: "2026-12-23"
 repository-code: "https://github.com/CellWallDynamicsLab/brillouin-suite"
 abstract: >-
   Graphical Python application for region-of-interest analysis of Brillouin

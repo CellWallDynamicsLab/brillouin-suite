@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Brillouin Suite 1.4.3
+# Brillouin Suite 1.4.4
 # Copyright (C) 2026 Nasrin Sabooni, Demetrio Marcianò, Johanna Künnemann and Laura Bacete
 #
 # This program is free software: you can redistribute it and/or modify it under
@@ -17,7 +17,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # See README.md for documentation and citation.
 """
-brillouin_suite.py - Brillouin Suite v1.4.3
+brillouin_suite.py - Brillouin Suite v1.4.4
 ===========================================
 
 Standalone, GUI-first analysis tool for Brillouin microscopy data.
@@ -99,7 +99,7 @@ except ImportError:
 # Constants
 # ═══════════════════════════════════════════════════════════════════════════════
 
-_VERSION     = "1.4.3"
+_VERSION     = "1.4.4"
 _BG          = "#f8f8f8"
 _RULE        = "#cccccc"
 _TXT         = "#333333"
@@ -4116,6 +4116,66 @@ def run_launcher() -> SessionConfig | None:
 # Main analysis window
 # ═══════════════════════════════════════════════════════════════════════════════
 
+class FastTextBox(TextBox):
+    """Repaint the edited box locally when the canvas supports it."""
+
+    def _repaint(self):
+        canvas = self.ax.figure.canvas
+        if not (canvas.supports_blit and hasattr(canvas, "get_renderer")):
+            canvas.draw_idle()
+            return
+        box = self.ax.bbox
+        extent = self.text_disp.get_window_extent(canvas.get_renderer())
+        # A long label may have painted beyond the axes. Clear that region
+        # on the first edit that makes the label fit inside the box again.
+        overflow = extent.x1 >= box.x1 - 1
+        previous = getattr(self, "_overflow", False)
+        self._overflow = overflow
+        if overflow or previous:
+            canvas.draw_idle()
+            return
+        self.ax.draw_artist(self.ax)
+        canvas.blit(box)
+
+    def stop_typing(self):
+        # Matplotlib also calls this on every inactive text box on a click.
+        # Let the installed version release its own focus and key locks.
+        if self.capturekeystrokes:
+            super().stop_typing()
+
+    def _motion(self, event):
+        if self.ignore(event):
+            return
+        c = self.hovercolor if self.ax.contains(event)[0] else self.color
+        if not matplotlib.colors.same_color(c, self.ax.get_facecolor()):
+            self.ax.set_facecolor(c)
+            if self.drawon:
+                self._repaint()
+
+    def _rendercursor(self):
+        canvas = self.ax.figure.canvas
+        if not (canvas.supports_blit and hasattr(canvas, "get_renderer")):
+            return super()._rendercursor()
+        if getattr(canvas, "renderer", None) is None:
+            canvas.draw()
+        text = self.text_disp.get_text()
+        before = text[:self.cursor_index]
+        self.text_disp.set_text(before)
+        bb = self.text_disp.get_window_extent()
+        self.text_disp.set_text(before or ",")
+        ref = self.text_disp.get_window_extent()
+        if bb.y0 == bb.y1:
+            bb.y0 -= ref.height / 2
+            bb.y1 += ref.height / 2
+        x = bb.x0 if not before else bb.x0 + ref.width
+        self.text_disp.set_text(text)
+        x, y0 = self.ax.transAxes.inverted().transform((x, bb.y0))
+        _, y1 = self.ax.transAxes.inverted().transform((bb.x0, bb.y1))
+        self.cursor.set(segments=[[(x, y0), (x, y1)]], visible=True,
+                        transform=self.ax.transAxes)
+        self._repaint()
+
+
 def run_suite(config: SessionConfig) -> None:  # noqa: C901
     """
     Open the main matplotlib analysis window and process all samples.
@@ -4337,7 +4397,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
         ax_box.set_facecolor(_BG)
         for sp in ax_box.spines.values():
             sp.set_edgecolor(_RULE)
-        tb = TextBox(ax_box, "", initial=initial,
+        tb = FastTextBox(ax_box, "", initial=initial,
                      color="white", hovercolor="#f0f0f0")
         tb.label.set_fontsize(7)
         _meta_axes.append(ax_box)
@@ -4438,9 +4498,9 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
              fontsize=7, ha="left")
     ax_vmin = fig.add_axes([_vx0, _vby, _bw, _vbh])
     ax_vmax = fig.add_axes([_vx1, _vby, _bw, _vbh])
-    tb_vmin = TextBox(ax_vmin, "", initial="0.0000",
+    tb_vmin = FastTextBox(ax_vmin, "", initial="0.0000",
                       color="white", hovercolor="#f0f0f0")
-    tb_vmax = TextBox(ax_vmax, "", initial="1.0000",
+    tb_vmax = FastTextBox(ax_vmax, "", initial="1.0000",
                       color="white", hovercolor="#f0f0f0")
     for _tb in (tb_vmin, tb_vmax):
         _tb.text_disp.set_color(_TXT)
@@ -4646,6 +4706,53 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
         if dt == "bf":
             return line_brush_bf, line_poly_bf
         return line_brush_fc, line_poly_fc
+
+    # Only the temporary drawing is animated. A non-blitting canvas must
+    # keep these artists in the normal draw path or the preview disappears.
+    _use_blit = bool(fig.canvas.supports_blit)
+    _live_lines = (line_brush_fc, line_brush_bf, line_poly_fc, line_poly_bf)
+    for _line in _live_lines:
+        _line.set_animated(_use_blit)
+    _background: list = [None]
+
+    def _draw_live_artists():
+        for art in _live_lines:
+            art.axes.draw_artist(art)
+        for key in ("ellipse_preview", "ellipse_preview_fc",
+                    "ring_preview_i", "ring_preview_i_fc"):
+            art = state.get(key)
+            if art is not None and art.axes is not None:
+                art.axes.draw_artist(art)
+
+    def _view_key():
+        return (fig.dpi, tuple(fig.bbox.bounds), *(
+            (tuple(a.bbox.bounds), a.get_xlim(), a.get_ylim()) for a in (ax, ax_fc)))
+
+    def _invalidate_preview(_event=None):
+        _background[0] = None
+
+    def _on_full_draw(event):
+        _invalidate_preview()
+        if not _use_blit or event.canvas is not fig.canvas or fig.canvas.is_saving():
+            return
+        regions = [(a.bbox.frozen(), fig.canvas.copy_from_bbox(a.bbox))
+                   for a in (ax, ax_fc)]
+        _background[0] = (_view_key(), regions)
+        _draw_live_artists()
+
+    def _fast_refresh():
+        cache = _background[0]
+        if not _use_blit or cache is None or cache[0] != _view_key():
+            fig.canvas.draw_idle()
+            return
+        for _, region in cache[1]:
+            fig.canvas.restore_region(region)
+        _draw_live_artists()
+        for box, _ in cache[1]:
+            fig.canvas.blit(box)
+
+    fig.canvas.mpl_connect("draw_event", _on_full_draw)
+    fig.canvas.mpl_connect("resize_event", _invalidate_preview)
 
     # ── mutable state ────────────────────────────────────────────────────────
     sample_idx = [0]
@@ -5084,6 +5191,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
         return 100.0 * (n0 - n1) / n0 if n0 else 0.0
 
     def _roi_qc_tables():
+        _flush_reapply()
         rois = list(_grouped_rois())
         if state.get("water_mask") is not None:
             rois.append({"id": "reference", "roi_name": state.get("water_label", "water"),
@@ -5625,6 +5733,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
         tb_vmax.set_val(f"{state.get('vmax', 1.0):.4f}")
 
     def _update_heatmap():
+        _invalidate_preview()
         M = _current_map()
         src = _current_scale_source()
         vmin2, vmax2 = _range_for_source(src, M)
@@ -5659,7 +5768,36 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
         _update_hist()
         fig.canvas.draw_idle()
 
+    _slider_timer = fig.canvas.new_timer(interval=200)
+    _slider_timer.single_shot = True
+    _slider_pending = False
+
+    def _cancel_reapply(_event=None):
+        nonlocal _slider_pending
+        _slider_timer.stop()
+        _slider_pending = False
+
+    def _flush_reapply(_event=None):
+        if _slider_pending:
+            _cancel_reapply()
+            _reapply_outlier()
+
+    def _schedule_reapply():
+        nonlocal _slider_pending
+        _slider_timer.stop()
+        _slider_pending = True
+        _slider_timer.start()
+
+    # A pause previews the selection. Release commits it immediately.
+    # A save/export can also occur programmatically before a release.
+    _slider_timer.add_callback(_flush_reapply)
+    fig.canvas.mpl_connect("button_release_event", _flush_reapply)
+    fig.canvas.mpl_connect("close_event", _cancel_reapply)
+
     def _setup_outlier_sliders(method):
+        # The same widget objects are reinitialised for each method.
+        s_op1.disconnect_events()
+        s_op2.disconnect_events()
         specs = _SLIDER_SPECS[method]
         state["outlier_params"] = {}
 
@@ -5678,7 +5816,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
             def _cb1(val, _k=key):
                 state["outlier_params"][_k] = float(val)
                 _outlier_choice["params"] = dict(state["outlier_params"])
-                _reapply_outlier()
+                _schedule_reapply()
 
             s_op1.on_changed(_cb1)
         else:
@@ -5699,13 +5837,14 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
             def _cb2(val, _k=key):
                 state["outlier_params"][_k] = float(val)
                 _outlier_choice["params"] = dict(state["outlier_params"])
-                _reapply_outlier()
+                _schedule_reapply()
 
             s_op2.on_changed(_cb2)
         else:
             ax_op2.set_visible(False)
 
     def on_outlier_method(label):
+        _cancel_reapply()
         state["outlier_method"] = label
         outlier_desc.set_text(_METHOD_DESC[label])
         _setup_outlier_sliders(label)
@@ -6071,6 +6210,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
                           framealpha=0.6, fontsize=6.5)
 
     def _redraw_all():
+        _invalidate_preview()
         _clear_cs("bf"); _clear_cs("fc")
         _rm_ellipse_previews()
         state["water_overlays"] = []
@@ -6111,7 +6251,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
         cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
         ew, eh = abs(x2 - x1), abs(y2 - y1)
         if ew < 1 or eh < 1:
-            fig.canvas.draw_idle()
+            _fast_refresh()
             return
         exp = state.get("expand_px", 0)
         ec  = WATER_COLOUR if state.get("water_roi_mode") else "red"
@@ -6119,7 +6259,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
         for tgt, key in ((ax_fc, "ellipse_preview_fc"), (ax, "ellipse_preview")):
             p = MplEllipse((cx, cy), ew + 2 * exp, eh + 2 * exp,
                            linewidth=1.5, edgecolor=ec,
-                           facecolor="none", linestyle="--")
+                           facecolor="none", linestyle="--", animated=_use_blit)
             tgt.add_patch(p)
             state[key] = p
         if state.get("mode") == "Ellipse Ring" and not state.get("water_roi_mode"):
@@ -6131,14 +6271,15 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
                                  (ax, "ring_preview_i")):
                     p = MplEllipse((cx, cy), iw, ih, linewidth=1.0,
                                    edgecolor="cyan", facecolor="none",
-                                   linestyle=":")
+                                   linestyle=":", animated=_use_blit)
                     tgt.add_patch(p)
                     state[key] = p
-        fig.canvas.draw_idle()
+        _fast_refresh()
 
     # ── ROI finalise ─────────────────────────────────────────────────────────
 
     def _finalise_roi(mask, is_water=False):
+        _flush_reapply()
         if mask is None:
             return
         if is_water and not _explicit_water_roi_label(state.get("current_zone")):
@@ -6586,6 +6727,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
 
     def _do_export_figure(opts: dict):
         """Render and save the clean publication figure."""
+        _flush_reapply()
         name     = sdata.get("name", "figure")
         dpi      = opts.get("dpi", 300)
         title_s  = opts.get("title", name)
@@ -6906,6 +7048,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
         """
         if opts is None:
             opts = {}
+        _flush_reapply()
         fmt           = opts.get("fmt",           "csv")
         do_raw        = opts.get("raw",            True)
         do_summary    = opts.get("summary",        True)
@@ -7747,6 +7890,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
         Masks are stored as lists of (row, col) pixel coordinates so the file
         is human-readable and portable across image sizes.
         """
+        _flush_reapply()
         import json, datetime
         name = sdata.get("name", "")
         if not name:
@@ -7998,6 +8142,8 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
     # ── sample loading ────────────────────────────────────────────────────────
 
     def load_sample(idx):
+        _cancel_reapply()
+        _invalidate_preview()
         s      = config.samples[idx]
         if not s.get("h5_path"):
             s["h5_path"] = matching_h5_for_shift(Path(s["csv_path"]))
@@ -8337,6 +8483,12 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
 
     radio_mode.on_clicked(lambda lbl: state.update({"mode": lbl}))
     def _on_roi_label_change(text):
+        def snapshot():
+            button = () if btn_water is None else (
+                btn_water.label.get_text(), btn_water.label.get_color(),
+                btn_water.ax.get_facecolor(), btn_water.color)
+            return button, status_txt.get_text()
+        before = snapshot()
         state["current_zone"] = text
         if (state.get("water_roi_mode") and
                 not _explicit_water_roi_label(text)):
@@ -8344,7 +8496,8 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
             _cancel_active_roi_drawing()
             status_txt.set_text("Water ROI mode cancelled: label must be water or buffer.")
         _refresh_water_button()
-        fig.canvas.draw_idle()
+        if snapshot() != before:
+            fig.canvas.draw_idle()
 
     tb_zone.on_text_change(_on_roi_label_change)
     tb_genotype.on_text_change(lambda t: state.update({"current_genotype": t}))
@@ -8685,7 +8838,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
             state["verts"].append((float(event.xdata), float(event.ydata)))
             xs, ys = zip(*state["verts"])
             _active_lines()[1].set_data(xs, ys)
-            fig.canvas.draw_idle()
+            _fast_refresh()
 
     def _remove_nearest_pick(xi, yi):
         pts = state.get("pick_points", [])
@@ -8723,7 +8876,7 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
             state["verts"].append((event.xdata, event.ydata))
             xs, ys = zip(*state["verts"])
             _active_lines()[0].set_data(xs, ys)
-            fig.canvas.draw_idle()
+            _fast_refresh()
 
         if (state.get("mode") in ("Ellipse", "Ellipse Ring")
                 and state.get("ellipse_start") is not None
@@ -8761,8 +8914,29 @@ def run_suite(config: SessionConfig) -> None:  # noqa: C901
                 _finalise_roi(mask,
                               is_water=state.get("water_roi_mode", False))
 
+    _text_fields = (tb_zone, tb_genotype, tb_treatment, tb_plant, tb_root_area,
+                    tb_image_id, notes_tb, tb_vmin, tb_vmax)
+
+    def _editing_text():
+        return any(box.capturekeystrokes for box in _text_fields)
+
+    # Scope the default shortcut filter to this window. Matplotlib otherwise
+    # interprets P/O/R as pan, zoom and home before the ROI tools receive them.
+    _manager = getattr(fig.canvas, "manager", None)
+    _default_key_id = getattr(_manager, "key_press_handler_id", None)
+    if _default_key_id is not None:
+        from matplotlib.backend_bases import key_press_handler
+
+        def _canvas_key(event):
+            if _editing_text() or (event.key or "").lower() in ("p", "o", "r"):
+                return
+            key_press_handler(event, fig.canvas, getattr(fig.canvas, "toolbar", None))
+
+        fig.canvas.mpl_disconnect(_default_key_id)
+        _manager.key_press_handler_id = fig.canvas.mpl_connect("key_press_event", _canvas_key)
+
     def on_key(event):
-        if event.key is None:
+        if event.key is None or _editing_text():
             return
         k = event.key.lower()
 

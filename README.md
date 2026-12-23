@@ -2,7 +2,7 @@
 
 Brillouin Suite is a graphical Python application for region-of-interest (ROI) analysis of Brillouin microscopy maps. It reads the Brillouin frequency shift and linewidth maps exported from BMicro as CSV files, together with a matching bright-field image. For every regional value, it records which acquired pixels were selected, how they were screened, and how the map was oriented and registered. Optional spectral quality control (QC) inspects the spectrum behind each selected pixel in the matching HDF5 acquisition file.
 
-Version 1.4.3. Free software released under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Developed in the Cell Wall Dynamics Lab, Umeå Plant Science Centre, Umeå University, Sweden.
+Version 1.4.4. Free software released under the GNU General Public License, version 3 or later (GPL-3.0-or-later). Developed in the Cell Wall Dynamics Lab, Umeå Plant Science Centre, Umeå University, Sweden.
 
 ## Citation
 
@@ -11,9 +11,11 @@ If you use Brillouin Suite, please cite the paper and the software:
 - Sabooni N, Marcianò D, Künnemann J, Ordyniak K, Maharjan M, Kim S and Bacete L. From Brillouin maps to traceable regional measurements: an open tool for region-of-interest analysis. *Journal of Microscopy* (submitted).
 - Brillouin Suite: https://doi.org/10.5281/zenodo.18461598
 
+Source code and releases: https://github.com/CellWallDynamicsLab/brillouin-suite. Changes between versions are listed in `CHANGELOG.md`.
+
 ## Installation
 
-Brillouin Suite is a single script, `brillouin_suite.py`. It needs Python 3 with Tkinter, which is included in the python.org installers for Windows and macOS. Version 1.4.3 was developed and used with Python 3.13 on Windows.
+Brillouin Suite is a single script, `brillouin_suite.py`. It needs Python 3 with Tkinter, which is included in the python.org installers for Windows and macOS. Brillouin Suite was developed and used with Python 3.13 on Windows.
 
 ```
 python -m pip install numpy pandas matplotlib scipy statsmodels Pillow openpyxl h5py
@@ -80,7 +82,7 @@ Brillouin shift and linewidth are spectral parameters. Shift relates to the high
 
 ## Example data
 
-The example dataset analysed in the paper (Brillouin maps of the *Arabidopsis thaliana* root transition zone, with the ROI records, pixel tables and regional values) is deposited on Zenodo; see the Data availability statement of the paper. The ROI records in that dataset carry the pre-release identifier 1.4.3-dev. Version 1.4.3 differs from that build only in its version string and licence header.
+The example dataset analysed in the paper (Brillouin maps of the *Arabidopsis thaliana* root transition zone, with the ROI records, pixel tables and regional values) is deposited on Zenodo; see the Data availability statement of the paper. The ROI records in that dataset carry the pre-release identifier 1.4.3-dev. Version 1.4.3 differs from that build only in its version string and licence header, and version 1.4.4 only in the responsiveness of the analysis window and its keyboard shortcuts (see `CHANGELOG.md`); regional values are computed in the same way in all three.
 
 ## Related software
 
